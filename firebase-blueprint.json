@@ -1,0 +1,490 @@
+{
+  "entities": {
+    "Taxpayer": {
+      "title": "Taxpayer",
+      "description": "Contribuyente peruano aislado por RUC (Multi-RUC)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ruc": { "type": "string", "minLength": 11, "maxLength": 11, "pattern": "^(10|15|17|20)[0-9]{9}$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "taxRegime": { "type": "string", "enum": ["RG", "RMT", "RER", "NRUS"] },
+        "rmtAnnualUitBracket": { "type": "string", "enum": ["HASTA_300", "300_A_500", "500_A_1500", "MAS_1500"] },
+        "sireEnabled": { "type": "boolean" },
+        "sireStartDate": { "type": "string", "maxLength": 10 },
+        "journalFormat": { "type": "string", "enum": ["050100", "050200"] },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "solConfigured": { "type": "boolean" },
+        "solUserEnc": { "type": "string", "maxLength": 1024 },
+        "solPassEnc": { "type": "string", "maxLength": 1024 },
+        "solSecUserEnc": { "type": "string", "maxLength": 1024 },
+        "solSecPassEnc": { "type": "string", "maxLength": 1024 },
+        "solActiveMode": { "type": "string", "enum": ["PRINCIPAL", "SECUNDARIO"] },
+        "clientIdEnc": { "type": "string", "maxLength": 1024 },
+        "clientSecretEnc": { "type": "string", "maxLength": 1024 },
+        "sunatAppName": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ruc", "businessName", "taxRegime", "sireEnabled", "sireStartDate", "journalFormat", "currency", "solConfigured", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Cuenta del Plan Contable General Empresarial (PCGE) por RUC",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 12, "pattern": "^[0-9]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "element": { "type": "string", "minLength": 1, "maxLength": 2 },
+        "accountType": { "type": "string", "enum": ["ACTIVO", "PASIVO", "PATRIMONIO", "GASTO", "INGRESO", "ORDEN"] },
+        "acceptsMovement": { "type": "boolean" },
+        "destDebitAccount": { "type": "string", "maxLength": 12 },
+        "destCreditAccount": { "type": "string", "maxLength": 12 },
+        "destDebitAccount2": { "type": "string", "maxLength": 12 },
+        "destPercent1": { "type": "number" },
+        "destPercent2": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "element", "accountType", "acceptsMovement", "createdAt"]
+    },
+    "SaleDoc": {
+      "title": "SaleDoc",
+      "description": "Comprobante de Registro de Ventas e Ingresos (RVIE / 140100)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "correlative": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "issueDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "dueDate": { "type": "string", "maxLength": 10 },
+        "docType": { "type": "string", "enum": ["01", "03", "07", "08"] },
+        "series": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "number": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "customerDocType": { "type": "string", "enum": ["0", "1", "4", "6", "7"] },
+        "customerDocNumber": { "type": "string", "minLength": 1, "maxLength": 15 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "taxBase": { "type": "number" },
+        "igv": { "type": "number" },
+        "exemptAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "exchangeRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["1", "2", "8", "9"] },
+        "refDocType": { "type": "string", "maxLength": 2 },
+        "refSeries": { "type": "string", "maxLength": 20 },
+        "refNumber": { "type": "string", "maxLength": 20 },
+        "igvAffectation": { "type": "string", "enum": ["GRAVADO", "EXONERADO", "INAFECTO", "EXPORTACION", "NO_GRAVADO"] },
+        "paymentCondition": { "type": "string", "enum": ["CONTADO", "CREDITO"] },
+        "paymentDate": { "type": "string", "maxLength": 10 },
+        "paymentMethod": { "type": "string", "maxLength": 3 },
+        "cashBankAccount": { "type": "string", "maxLength": 12 },
+        "bankEntityCode": { "type": "string", "maxLength": 2 },
+        "bankAccountNumber": { "type": "string", "maxLength": 30 },
+        "costCenter": { "type": "string", "maxLength": 30 },
+        "revenueAccountCode": { "type": "string", "maxLength": 12 },
+        "glosa": { "type": "string", "maxLength": 200 },
+        "cdrAccepted": { "type": "boolean" },
+        "paidAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "correlative", "issueDate", "docType", "series", "number", "customerDocType", "customerDocNumber", "customerName", "taxBase", "igv", "exemptAmount", "total", "currency", "exchangeRate", "status", "createdAt"]
+    },
+    "PurchaseDoc": {
+      "title": "PurchaseDoc",
+      "description": "Comprobante de Registro de Compras (RCE / 080100) con control SSCO y campos de derivación completa",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "correlative": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "issueDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "dueDate": { "type": "string", "maxLength": 10 },
+        "docType": { "type": "string", "enum": ["01", "03", "07", "08", "12", "14"] },
+        "series": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "number": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "supplierDocType": { "type": "string", "enum": ["6", "1", "4", "7", "0"] },
+        "supplierRuc": { "type": "string", "minLength": 1, "maxLength": 15 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "taxBase": { "type": "number" },
+        "igv": { "type": "number" },
+        "nonTaxable": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "exchangeRate": { "type": "number" },
+        "status": { "type": "string", "enum": ["0", "1", "6", "7", "8", "9"] },
+        "sscoFlagged": { "type": "boolean" },
+        "creditFiscalValid": { "type": "boolean" },
+        "sscoNote": { "type": "string", "maxLength": 240 },
+        "includedInRce": { "type": "boolean" },
+        "igvAffectation": { "type": "string", "enum": ["GRAVADO", "EXONERADO", "INAFECTO", "EXPORTACION", "NO_GRAVADO"] },
+        "paymentCondition": { "type": "string", "enum": ["CONTADO", "CREDITO"] },
+        "paymentDate": { "type": "string", "maxLength": 10 },
+        "paymentMethod": { "type": "string", "maxLength": 3 },
+        "cashBankAccount": { "type": "string", "maxLength": 12 },
+        "bankEntityCode": { "type": "string", "maxLength": 2 },
+        "bankAccountNumber": { "type": "string", "maxLength": 30 },
+        "hasDetraction": { "type": "boolean" },
+        "detractionCode": { "type": "string", "maxLength": 5 },
+        "detractionAmount": { "type": "number" },
+        "detractionBnAccount": { "type": "string", "maxLength": 30 },
+        "hasPerceptionRetention": { "type": "boolean" },
+        "percRetType": { "type": "string", "enum": ["NINGUNO", "PERCEPCION", "RETENCION"] },
+        "percRetCode": { "type": "string", "maxLength": 10 },
+        "percRetAmount": { "type": "number" },
+        "costCenter": { "type": "string", "maxLength": 30 },
+        "expenseAccountCode": { "type": "string", "maxLength": 12 },
+        "glosa": { "type": "string", "maxLength": 200 },
+        "isNonResident": { "type": "boolean" },
+        "foreignTaxId": { "type": "string", "maxLength": 50 },
+        "countryCode": { "type": "string", "maxLength": 4 },
+        "foreignAddress": { "type": "string", "maxLength": 200 },
+        "treatyApplied": { "type": "string", "enum": ["S", "N"] },
+        "treatyCode": { "type": "string", "maxLength": 2 },
+        "exemptionCode": { "type": "string", "maxLength": 2 },
+        "incomeType": { "type": "string", "maxLength": 2 },
+        "serviceMode": { "type": "string", "enum": ["1", "2", "3"] },
+        "art76Lir": { "type": "string", "enum": ["S", "N"] },
+        "paidAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "correlative", "issueDate", "docType", "series", "number", "supplierDocType", "supplierRuc", "supplierName", "taxBase", "igv", "nonTaxable", "total", "currency", "exchangeRate", "status", "sscoFlagged", "creditFiscalValid", "includedInRce", "createdAt"]
+    },
+    "NonResidentPurchase": {
+      "title": "NonResidentPurchase",
+      "description": "Registro de Compras – No Domiciliados (Anexo 9 / RCE No Domiciliados)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "correlative": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "docType": { "type": "string", "minLength": 2, "maxLength": 2 },
+        "series": { "type": "string", "maxLength": 20 },
+        "docNumber": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "issueDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "countryCode": { "type": "string", "minLength": 4, "maxLength": 4 },
+        "vendorName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "foreignAddress": { "type": "string", "maxLength": 200 },
+        "taxId": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "taxBase": { "type": "number" },
+        "igv": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "PEN", "GBP"] },
+        "exchangeRate": { "type": "number" },
+        "treatyCode": { "type": "string", "maxLength": 2 },
+        "exemptionCode": { "type": "string", "maxLength": 2 },
+        "incomeType": { "type": "string", "maxLength": 2 },
+        "serviceMode": { "type": "string", "maxLength": 1 },
+        "art76Lir": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["0", "8", "9"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "correlative", "docType", "docNumber", "issueDate", "countryCode", "vendorName", "taxId", "taxBase", "igv", "total", "currency", "exchangeRate", "treatyCode", "exemptionCode", "incomeType", "serviceMode", "art76Lir", "status", "createdAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Línea de asiento contable del Libro Diario (050100 / 050200) con trazabilidad de origen",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "entryCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lineNumber": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "accountCode": { "type": "string", "minLength": 2, "maxLength": 12, "pattern": "^[0-9]+$" },
+        "accountName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "operationDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "debit": { "type": "number" },
+        "credit": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "status": { "type": "string", "enum": ["1", "8", "9"] },
+        "sourceType": { "type": "string", "enum": ["VENTA", "COMPRA", "NO_DOM", "MANUAL", "DESTINO", "DIF_CAMBIO", "CIERRE", "COBRO_PAGO", "PLANTILLA"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "sourceField": { "type": "string", "maxLength": 80 },
+        "costCenter": { "type": "string", "maxLength": 30 },
+        "originCode": { "type": "string", "maxLength": 2 },
+        "derivedAuto": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "entryCode", "lineNumber", "accountCode", "accountName", "operationDate", "description", "debit", "credit", "currency", "status", "createdAt"]
+    },
+    "CashBankMovement": {
+      "title": "CashBankMovement",
+      "description": "Movimiento del Libro de Caja y Bancos (010100 Caja / 010200 Bancos) con trazabilidad de origen",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "correlative": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "operationDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "bookKind": { "type": "string", "enum": ["010100", "010200"] },
+        "accountCode": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "bankEntityCode": { "type": "string", "maxLength": 2 },
+        "bankAccountNumber": { "type": "string", "maxLength": 30 },
+        "paymentMethod": { "type": "string", "maxLength": 3 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "inflow": { "type": "number" },
+        "outflow": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "status": { "type": "string", "enum": ["1", "8", "9"] },
+        "sourceType": { "type": "string", "enum": ["VENTA", "COMPRA", "MANUAL", "COBRO_PAGO", "CONCILIACION"] },
+        "sourceId": { "type": "string", "maxLength": 128 },
+        "reconciled": { "type": "boolean" },
+        "derivedAuto": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "correlative", "operationDate", "bookKind", "accountCode", "description", "inflow", "outflow", "currency", "status", "createdAt"]
+    },
+    "SunatProposalItem": {
+      "title": "SunatProposalItem",
+      "description": "Comprobante de propuesta RCE obtenido desde API SUNAT o importado para conciliación",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "car": { "type": "string", "maxLength": 40 },
+        "issueDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "docType": { "type": "string", "minLength": 2, "maxLength": 2 },
+        "series": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "number": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "supplierRuc": { "type": "string", "minLength": 1, "maxLength": 15 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "taxBase": { "type": "number" },
+        "igv": { "type": "number" },
+        "total": { "type": "number" },
+        "currency": { "type": "string", "enum": ["PEN", "USD"] },
+        "decision": { "type": "string", "enum": ["INCLUIR", "EXCLUIR", "PENDIENTE"] },
+        "source": { "type": "string", "enum": ["API_SUNAT", "IMPORTACION_CSV"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "issueDate", "docType", "series", "number", "supplierRuc", "supplierName", "taxBase", "igv", "total", "currency", "decision", "source", "createdAt"]
+    },
+    "SunatLog": {
+      "title": "SunatLog",
+      "description": "Registro de llamadas API SUNAT (sin credenciales ni tokens)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "endpoint": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "period": { "type": "string", "maxLength": 6 },
+        "statusCode": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["OK", "ERROR", "REINTENTO"] },
+        "attemptCount": { "type": "number" },
+        "message": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "endpoint", "statusCode", "outcome", "attemptCount", "message", "createdAt"]
+    },
+    "ExportLog": {
+      "title": "ExportLog",
+      "description": "Constancia de exportación de archivo TXT PLE/SIRE con control de versión",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "bookCode": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "regime": { "type": "string", "enum": ["PLE", "SIRE"] },
+        "fileName": { "type": "string", "minLength": 33, "maxLength": 40 },
+        "rowCount": { "type": "number" },
+        "encoding": { "type": "string", "enum": ["UTF-8", "ASCII"] },
+        "checksum": { "type": "string", "minLength": 8, "maxLength": 80 },
+        "version": { "type": "number" },
+        "batchId": { "type": "string", "maxLength": 80 },
+        "reconciliationOk": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "bookCode", "regime", "fileName", "rowCount", "encoding", "checksum", "createdAt"]
+    },
+    "SscoEntry": {
+      "title": "SscoEntry",
+      "description": "Registro del Padrón de Sujetos Sin Capacidad Operativa (DL 1532 / El Peruano)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ruc": { "type": "string", "minLength": 11, "maxLength": 11, "pattern": "^[0-9]{11}$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "resolutionNumber": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "publicationDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "actionPolicy": { "type": "string", "enum": ["BLOQUEAR", "ADVERTIR"] },
+        "source": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ruc", "businessName", "resolutionNumber", "publicationDate", "actionPolicy", "createdAt"]
+    },
+    "ExchangeRate": {
+      "title": "ExchangeRate",
+      "description": "Tipo de cambio diario SUNAT (compra y venta USD/PEN)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "buyRate": { "type": "number" },
+        "sellRate": { "type": "number" },
+        "source": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "date", "buyRate", "sellRate", "source", "createdAt"]
+    },
+    "CostCenter": {
+      "title": "CostCenter",
+      "description": "Centro de costos aislado por RUC",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "active", "createdAt"]
+    },
+    "EntryTemplate": {
+      "title": "EntryTemplate",
+      "description": "Asiento tipo (Mago SISCONT) con campos escalares planos",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "originCode": { "type": "string", "minLength": 2, "maxLength": 2 },
+        "defaultGlosa": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "taxMode": { "type": "string", "enum": ["NONE", "IGV_18", "RET_4TA_8"] },
+        "debitAccount": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "creditAccount": { "type": "string", "minLength": 2, "maxLength": 12 },
+        "taxAccount": { "type": "string", "maxLength": 12 },
+        "destDebitAccount": { "type": "string", "maxLength": 12 },
+        "destCreditAccount": { "type": "string", "maxLength": 12 },
+        "defaultCostCenter": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "originCode", "defaultGlosa", "taxMode", "debitAccount", "creditAccount", "createdAt"]
+    },
+    "LockedPeriod": {
+      "title": "LockedPeriod",
+      "description": "Control de cierre y bloqueo mensual de período contable por RUC",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "locked": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 160 },
+        "lockedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "locked", "lockedAt", "createdAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Catálogo de existencias (PCGE Elemento 2) aislado por RUC para Kardex 12.1 / 13.1 y Formato 3.7",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "existenceType": { "type": "string", "enum": ["01", "02", "03", "04", "05"] },
+        "unitCode": { "type": "string", "minLength": 2, "maxLength": 4 },
+        "accountCode": { "type": "string", "minLength": 2, "maxLength": 12, "pattern": "^[0-9]+$" },
+        "catalogCode": { "type": "string", "enum": ["1", "9"] },
+        "valuationMethod": { "type": "string", "enum": ["PROMEDIO", "PEPS"] },
+        "openingQty": { "type": "number" },
+        "openingUnitCost": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "description", "existenceType", "unitCode", "accountCode", "catalogCode", "valuationMethod", "openingQty", "openingUnitCost", "active", "createdAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Movimiento de Kardex físico y valorizado (Formatos 12.1 y 13.1) aislado por RUC",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "period": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[0-9]{6}$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "itemName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "movementDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "operationType": { "type": "string", "minLength": 2, "maxLength": 2 },
+        "direction": { "type": "string", "enum": ["ENTRADA", "SALIDA"] },
+        "docType": { "type": "string", "minLength": 2, "maxLength": 2 },
+        "series": { "type": "string", "maxLength": 20 },
+        "number": { "type": "string", "maxLength": 20 },
+        "quantity": { "type": "number" },
+        "unitCost": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "period", "itemId", "itemCode", "itemName", "movementDate", "operationType", "direction", "docType", "series", "number", "quantity", "unitCost", "totalCost", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/taxpayers/{taxpayerId}": {
+      "schema": { "$ref": "#/entities/Taxpayer" },
+      "description": "Contribuyentes multi-RUC propiedad del usuario autenticado"
+    },
+    "/taxpayers/{taxpayerId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "Plan contable PCGE aislado por RUC"
+    },
+    "/taxpayers/{taxpayerId}/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/SaleDoc" },
+      "description": "Registro de Ventas e Ingresos (RVIE / 140100)"
+    },
+    "/taxpayers/{taxpayerId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseDoc" },
+      "description": "Registro de Compras (RCE / 080100)"
+    },
+    "/taxpayers/{taxpayerId}/nonResidentPurchases/{docId}": {
+      "schema": { "$ref": "#/entities/NonResidentPurchase" },
+      "description": "Registro de Compras No Domiciliados (Anexo 9)"
+    },
+    "/taxpayers/{taxpayerId}/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Libro Diario (050100 / 050200)"
+    },
+    "/taxpayers/{taxpayerId}/cashBankMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/CashBankMovement" },
+      "description": "Libro Caja y Bancos (010100 / 010200)"
+    },
+    "/taxpayers/{taxpayerId}/sunatProposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/SunatProposalItem" },
+      "description": "Propuesta RCE descargada de SUNAT o importada"
+    },
+    "/taxpayers/{taxpayerId}/sunatLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SunatLog" },
+      "description": "Auditoría de llamadas API SUNAT sin datos sensibles"
+    },
+    "/taxpayers/{taxpayerId}/exportLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ExportLog" },
+      "description": "Constancias de exportación TXT PLE/SIRE"
+    },
+    "/sscoEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/SscoEntry" },
+      "description": "Padrón local de Sujetos Sin Capacidad Operativa (SSCO)"
+    },
+    "/exchangeRates/{rateId}": {
+      "schema": { "$ref": "#/entities/ExchangeRate" },
+      "description": "Tabla diaria de tipo de cambio SUNAT por usuario"
+    },
+    "/taxpayers/{taxpayerId}/costCenters/{ccId}": {
+      "schema": { "$ref": "#/entities/CostCenter" },
+      "description": "Centros de costos aislados por RUC"
+    },
+    "/taxpayers/{taxpayerId}/entryTemplates/{tplId}": {
+      "schema": { "$ref": "#/entities/EntryTemplate" },
+      "description": "Plantillas de asientos tipo (Mago SISCONT) aisladas por RUC"
+    },
+    "/taxpayers/{taxpayerId}/lockedPeriods/{periodId}": {
+      "schema": { "$ref": "#/entities/LockedPeriod" },
+      "description": "Períodos mensuales bloqueados por RUC"
+    },
+    "/taxpayers/{taxpayerId}/inventoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Catálogo de existencias para inventarios RMT (12.1 / 13.1 / 3.7)"
+    },
+    "/taxpayers/{taxpayerId}/inventoryMovements/{movId}": {
+      "schema": { "$ref": "#/entities/InventoryMovement" },
+      "description": "Movimientos de Kardex físico y valorizado RMT"
+    }
+  }
+}

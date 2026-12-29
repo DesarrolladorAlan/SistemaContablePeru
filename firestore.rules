@@ -1,0 +1,784 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global hardened helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(d, key, maxLen) {
+      return !(key in d) || (d[key] is string && d[key].size() <= maxLen);
+    }
+
+    function isOptBool(d, key) {
+      return !(key in d) || d[key] is bool;
+    }
+
+    function isOptNonNegNumber(d, key) {
+      return !(key in d) || (d[key] is number && d[key] >= 0);
+    }
+
+    function isOptPercent(d, key) {
+      return !(key in d) || (d[key] is number && d[key] >= 0 && d[key] <= 100);
+    }
+
+    function isTaxpayerOwner(taxpayerId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/taxpayers/$(taxpayerId))
+        && get(/databases/$(database)/documents/taxpayers/$(taxpayerId)).data.ownerId == request.auth.uid;
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidTaxpayer(d) {
+      return d.keys().hasAll([
+          'ownerId', 'ruc', 'businessName', 'taxRegime', 'sireEnabled',
+          'sireStartDate', 'journalFormat', 'currency', 'solConfigured',
+          'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'ruc', 'businessName', 'taxRegime', 'rmtAnnualUitBracket', 'sireEnabled',
+          'sireStartDate', 'journalFormat', 'currency', 'solConfigured',
+          'solUserEnc', 'solPassEnc', 'solSecUserEnc', 'solSecPassEnc',
+          'solActiveMode', 'clientIdEnc', 'clientSecretEnc', 'sunatAppName',
+          'createdAt', 'updatedAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.ruc is string && d.ruc.size() == 11 && d.ruc.matches('^(10|15|17|20)[0-9]{9}$')
+        && d.businessName is string && d.businessName.size() >= 2 && d.businessName.size() <= 200
+        && d.taxRegime in ['RG', 'RMT', 'RER', 'NRUS']
+        && (!('rmtAnnualUitBracket' in d) || d.rmtAnnualUitBracket in ['HASTA_300', '300_A_500', '500_A_1500', 'MAS_1500'])
+        && d.sireEnabled is bool
+        && d.sireStartDate is string && d.sireStartDate.size() <= 10
+        && d.journalFormat in ['050100', '050200']
+        && d.currency in ['PEN', 'USD']
+        && d.solConfigured is bool
+        && isOptString(d, 'solUserEnc', 1024)
+        && isOptString(d, 'solPassEnc', 1024)
+        && isOptString(d, 'solSecUserEnc', 1024)
+        && isOptString(d, 'solSecPassEnc', 1024)
+        && (!('solActiveMode' in d) || d.solActiveMode in ['PRINCIPAL', 'SECUNDARIO'])
+        && isOptString(d, 'clientIdEnc', 1024)
+        && isOptString(d, 'clientSecretEnc', 1024)
+        && isOptString(d, 'sunatAppName', 60)
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidAccount(d) {
+      return d.keys().hasAll(['ownerId', 'code', 'name', 'element', 'accountType', 'acceptsMovement', 'createdAt'])
+        && d.keys().hasOnly([
+          'ownerId', 'code', 'name', 'element', 'accountType', 'acceptsMovement',
+          'destDebitAccount', 'destCreditAccount', 'destDebitAccount2',
+          'destPercent1', 'destPercent2', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.code is string && d.code.size() >= 2 && d.code.size() <= 12 && d.code.matches('^[0-9]+$')
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 160
+        && d.element is string && d.element.size() >= 1 && d.element.size() <= 2
+        && d.accountType in ['ACTIVO', 'PASIVO', 'PATRIMONIO', 'GASTO', 'INGRESO', 'ORDEN']
+        && d.acceptsMovement is bool
+        && isOptString(d, 'destDebitAccount', 12)
+        && isOptString(d, 'destCreditAccount', 12)
+        && isOptString(d, 'destDebitAccount2', 12)
+        && isOptPercent(d, 'destPercent1')
+        && isOptPercent(d, 'destPercent2')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidSale(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'correlative', 'issueDate', 'docType', 'series', 'number',
+          'customerDocType', 'customerDocNumber', 'customerName', 'taxBase', 'igv',
+          'exemptAmount', 'total', 'currency', 'exchangeRate', 'status', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'correlative', 'issueDate', 'dueDate', 'docType', 'series', 'number',
+          'customerDocType', 'customerDocNumber', 'customerName', 'taxBase', 'igv',
+          'exemptAmount', 'total', 'currency', 'exchangeRate', 'status',
+          'refDocType', 'refSeries', 'refNumber',
+          'igvAffectation', 'paymentCondition', 'paymentDate', 'paymentMethod',
+          'cashBankAccount', 'bankEntityCode', 'bankAccountNumber', 'costCenter',
+          'revenueAccountCode', 'glosa', 'cdrAccepted', 'paidAmount', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.correlative is string && d.correlative.size() >= 1 && d.correlative.size() <= 40
+        && d.issueDate is string && d.issueDate.size() == 10
+        && isOptString(d, 'dueDate', 10)
+        && d.docType in ['01', '03', '07', '08']
+        && d.series is string && d.series.size() >= 1 && d.series.size() <= 20
+        && d.number is string && d.number.size() >= 1 && d.number.size() <= 20
+        && d.customerDocType in ['0', '1', '4', '6', '7']
+        && d.customerDocNumber is string && d.customerDocNumber.size() >= 1 && d.customerDocNumber.size() <= 15
+        && d.customerName is string && d.customerName.size() >= 1 && d.customerName.size() <= 150
+        && d.taxBase is number && d.igv is number && d.exemptAmount is number && d.total is number
+        && d.currency in ['PEN', 'USD']
+        && d.exchangeRate is number && d.exchangeRate > 0
+        && d.status in ['1', '2', '8', '9']
+        && isOptString(d, 'refDocType', 2)
+        && isOptString(d, 'refSeries', 20)
+        && isOptString(d, 'refNumber', 20)
+        && (!('igvAffectation' in d) || d.igvAffectation in ['GRAVADO', 'EXONERADO', 'INAFECTO', 'EXPORTACION', 'NO_GRAVADO'])
+        && (!('paymentCondition' in d) || d.paymentCondition in ['CONTADO', 'CREDITO'])
+        && isOptString(d, 'paymentDate', 10)
+        && isOptString(d, 'paymentMethod', 3)
+        && isOptString(d, 'cashBankAccount', 12)
+        && isOptString(d, 'bankEntityCode', 2)
+        && isOptString(d, 'bankAccountNumber', 30)
+        && isOptString(d, 'costCenter', 30)
+        && isOptString(d, 'revenueAccountCode', 12)
+        && isOptString(d, 'glosa', 200)
+        && isOptBool(d, 'cdrAccepted')
+        && isOptNonNegNumber(d, 'paidAmount')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidPurchase(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'correlative', 'issueDate', 'docType', 'series', 'number',
+          'supplierDocType', 'supplierRuc', 'supplierName', 'taxBase', 'igv', 'nonTaxable',
+          'total', 'currency', 'exchangeRate', 'status', 'sscoFlagged', 'creditFiscalValid',
+          'includedInRce', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'correlative', 'issueDate', 'dueDate', 'docType', 'series', 'number',
+          'supplierDocType', 'supplierRuc', 'supplierName', 'taxBase', 'igv', 'nonTaxable',
+          'total', 'currency', 'exchangeRate', 'status', 'sscoFlagged', 'creditFiscalValid',
+          'sscoNote', 'includedInRce',
+          'igvAffectation', 'paymentCondition', 'paymentDate', 'paymentMethod',
+          'cashBankAccount', 'bankEntityCode', 'bankAccountNumber',
+          'hasDetraction', 'detractionCode', 'detractionAmount', 'detractionBnAccount',
+          'hasPerceptionRetention', 'percRetType', 'percRetCode', 'percRetAmount',
+          'costCenter', 'expenseAccountCode', 'glosa',
+          'isNonResident', 'foreignTaxId', 'countryCode', 'foreignAddress',
+          'treatyApplied', 'treatyCode', 'exemptionCode', 'incomeType',
+          'serviceMode', 'art76Lir', 'paidAmount', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.correlative is string && d.correlative.size() >= 1 && d.correlative.size() <= 40
+        && d.issueDate is string && d.issueDate.size() == 10
+        && isOptString(d, 'dueDate', 10)
+        && d.docType in ['01', '03', '07', '08', '12', '14']
+        && d.series is string && d.series.size() >= 1 && d.series.size() <= 20
+        && d.number is string && d.number.size() >= 1 && d.number.size() <= 20
+        && d.supplierDocType in ['6', '1', '4', '7', '0']
+        && d.supplierRuc is string && d.supplierRuc.size() >= 1 && d.supplierRuc.size() <= 15
+        && d.supplierName is string && d.supplierName.size() >= 1 && d.supplierName.size() <= 150
+        && d.taxBase is number && d.igv is number && d.nonTaxable is number && d.total is number
+        && d.currency in ['PEN', 'USD']
+        && d.exchangeRate is number && d.exchangeRate > 0
+        && d.status in ['0', '1', '6', '7', '8', '9']
+        && d.sscoFlagged is bool
+        && d.creditFiscalValid is bool
+        && isOptString(d, 'sscoNote', 240)
+        && d.includedInRce is bool
+        && (!('igvAffectation' in d) || d.igvAffectation in ['GRAVADO', 'EXONERADO', 'INAFECTO', 'EXPORTACION', 'NO_GRAVADO'])
+        && (!('paymentCondition' in d) || d.paymentCondition in ['CONTADO', 'CREDITO'])
+        && isOptString(d, 'paymentDate', 10)
+        && isOptString(d, 'paymentMethod', 3)
+        && isOptString(d, 'cashBankAccount', 12)
+        && isOptString(d, 'bankEntityCode', 2)
+        && isOptString(d, 'bankAccountNumber', 30)
+        && isOptBool(d, 'hasDetraction')
+        && isOptString(d, 'detractionCode', 5)
+        && isOptNonNegNumber(d, 'detractionAmount')
+        && isOptString(d, 'detractionBnAccount', 30)
+        && isOptBool(d, 'hasPerceptionRetention')
+        && (!('percRetType' in d) || d.percRetType in ['NINGUNO', 'PERCEPCION', 'RETENCION'])
+        && isOptString(d, 'percRetCode', 10)
+        && isOptNonNegNumber(d, 'percRetAmount')
+        && isOptString(d, 'costCenter', 30)
+        && isOptString(d, 'expenseAccountCode', 12)
+        && isOptString(d, 'glosa', 200)
+        && isOptBool(d, 'isNonResident')
+        && isOptString(d, 'foreignTaxId', 50)
+        && isOptString(d, 'countryCode', 4)
+        && isOptString(d, 'foreignAddress', 200)
+        && (!('treatyApplied' in d) || d.treatyApplied in ['S', 'N'])
+        && isOptString(d, 'treatyCode', 2)
+        && isOptString(d, 'exemptionCode', 2)
+        && isOptString(d, 'incomeType', 2)
+        && (!('serviceMode' in d) || d.serviceMode in ['1', '2', '3'])
+        && (!('art76Lir' in d) || d.art76Lir in ['S', 'N'])
+        && isOptNonNegNumber(d, 'paidAmount')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidNonResident(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'correlative', 'docType', 'docNumber', 'issueDate',
+          'countryCode', 'vendorName', 'taxId', 'taxBase', 'igv', 'total', 'currency',
+          'exchangeRate', 'treatyCode', 'exemptionCode', 'incomeType', 'serviceMode',
+          'art76Lir', 'status', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'correlative', 'docType', 'series', 'docNumber', 'issueDate',
+          'countryCode', 'vendorName', 'foreignAddress', 'taxId', 'taxBase', 'igv', 'total',
+          'currency', 'exchangeRate', 'treatyCode', 'exemptionCode', 'incomeType',
+          'serviceMode', 'art76Lir', 'status', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.correlative is string && d.correlative.size() >= 1 && d.correlative.size() <= 40
+        && d.docType is string && d.docType.size() == 2
+        && isOptString(d, 'series', 20)
+        && d.docNumber is string && d.docNumber.size() >= 1 && d.docNumber.size() <= 20
+        && d.issueDate is string && d.issueDate.size() == 10
+        && d.countryCode is string && d.countryCode.size() == 4
+        && d.vendorName is string && d.vendorName.size() >= 2 && d.vendorName.size() <= 150
+        && isOptString(d, 'foreignAddress', 200)
+        && d.taxId is string && d.taxId.size() >= 1 && d.taxId.size() <= 50
+        && d.taxBase is number && d.igv is number && d.total is number
+        && d.currency in ['USD', 'EUR', 'PEN', 'GBP']
+        && d.exchangeRate is number && d.exchangeRate > 0
+        && d.treatyCode is string && d.treatyCode.size() <= 2
+        && d.exemptionCode is string && d.exemptionCode.size() <= 2
+        && d.incomeType is string && d.incomeType.size() <= 2
+        && d.serviceMode is string && d.serviceMode.size() <= 1
+        && d.art76Lir is bool
+        && d.status in ['0', '8', '9']
+        && d.createdAt is timestamp;
+    }
+
+    function isValidJournal(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'entryCode', 'lineNumber', 'accountCode', 'accountName',
+          'operationDate', 'description', 'debit', 'credit', 'currency', 'status', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'entryCode', 'lineNumber', 'accountCode', 'accountName',
+          'operationDate', 'description', 'debit', 'credit', 'currency', 'status',
+          'sourceType', 'sourceId', 'sourceField', 'costCenter', 'originCode', 'derivedAuto', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.entryCode is string && d.entryCode.size() >= 1 && d.entryCode.size() <= 40
+        && d.lineNumber is string && d.lineNumber.size() >= 1 && d.lineNumber.size() <= 10
+        && d.accountCode is string && d.accountCode.size() >= 2 && d.accountCode.size() <= 12 && d.accountCode.matches('^[0-9]+$')
+        && d.accountName is string && d.accountName.size() >= 2 && d.accountName.size() <= 160
+        && d.operationDate is string && d.operationDate.size() == 10
+        && d.description is string && d.description.size() >= 1 && d.description.size() <= 200
+        && d.debit is number && d.debit >= 0
+        && d.credit is number && d.credit >= 0
+        && d.currency in ['PEN', 'USD']
+        && d.status in ['1', '8', '9']
+        && (!('sourceType' in d) || d.sourceType in ['VENTA', 'COMPRA', 'NO_DOM', 'MANUAL', 'DESTINO', 'DIF_CAMBIO', 'CIERRE', 'COBRO_PAGO', 'PLANTILLA'])
+        && isOptString(d, 'sourceId', 128)
+        && isOptString(d, 'sourceField', 80)
+        && isOptString(d, 'costCenter', 30)
+        && isOptString(d, 'originCode', 2)
+        && isOptBool(d, 'derivedAuto')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidCashBank(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'correlative', 'operationDate', 'bookKind', 'accountCode',
+          'description', 'inflow', 'outflow', 'currency', 'status', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'correlative', 'operationDate', 'bookKind', 'accountCode',
+          'bankEntityCode', 'bankAccountNumber', 'paymentMethod', 'description',
+          'inflow', 'outflow', 'currency', 'status',
+          'sourceType', 'sourceId', 'reconciled', 'derivedAuto', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.correlative is string && d.correlative.size() >= 1 && d.correlative.size() <= 40
+        && d.operationDate is string && d.operationDate.size() == 10
+        && d.bookKind in ['010100', '010200']
+        && d.accountCode is string && d.accountCode.size() >= 2 && d.accountCode.size() <= 12
+        && isOptString(d, 'bankEntityCode', 2)
+        && isOptString(d, 'bankAccountNumber', 30)
+        && isOptString(d, 'paymentMethod', 3)
+        && d.description is string && d.description.size() >= 1 && d.description.size() <= 200
+        && d.inflow is number && d.inflow >= 0
+        && d.outflow is number && d.outflow >= 0
+        && d.currency in ['PEN', 'USD']
+        && d.status in ['1', '8', '9']
+        && (!('sourceType' in d) || d.sourceType in ['VENTA', 'COMPRA', 'MANUAL', 'COBRO_PAGO', 'CONCILIACION'])
+        && isOptString(d, 'sourceId', 128)
+        && isOptBool(d, 'reconciled')
+        && isOptBool(d, 'derivedAuto')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidProposal(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'issueDate', 'docType', 'series', 'number',
+          'supplierRuc', 'supplierName', 'taxBase', 'igv', 'total', 'currency',
+          'decision', 'source', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'car', 'issueDate', 'docType', 'series', 'number',
+          'supplierRuc', 'supplierName', 'taxBase', 'igv', 'total', 'currency',
+          'decision', 'source', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && isOptString(d, 'car', 40)
+        && d.issueDate is string && d.issueDate.size() == 10
+        && d.docType is string && d.docType.size() == 2
+        && d.series is string && d.series.size() >= 1 && d.series.size() <= 20
+        && d.number is string && d.number.size() >= 1 && d.number.size() <= 20
+        && d.supplierRuc is string && d.supplierRuc.size() >= 1 && d.supplierRuc.size() <= 15
+        && d.supplierName is string && d.supplierName.size() >= 1 && d.supplierName.size() <= 150
+        && d.taxBase is number && d.igv is number && d.total is number
+        && d.currency in ['PEN', 'USD']
+        && d.decision in ['INCLUIR', 'EXCLUIR', 'PENDIENTE']
+        && d.source in ['API_SUNAT', 'IMPORTACION_CSV']
+        && d.createdAt is timestamp;
+    }
+
+    function isValidSunatLog(d) {
+      return d.keys().hasAll(['ownerId', 'endpoint', 'statusCode', 'outcome', 'attemptCount', 'message', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'endpoint', 'period', 'statusCode', 'outcome', 'attemptCount', 'message', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.endpoint is string && d.endpoint.size() >= 1 && d.endpoint.size() <= 160
+        && isOptString(d, 'period', 6)
+        && d.statusCode is number
+        && d.outcome in ['OK', 'ERROR', 'REINTENTO']
+        && d.attemptCount is number && d.attemptCount >= 1 && d.attemptCount <= 10
+        && d.message is string && d.message.size() <= 400
+        && d.createdAt is timestamp;
+    }
+
+    function isValidExportLog(d) {
+      return d.keys().hasAll(['ownerId', 'period', 'bookCode', 'regime', 'fileName', 'rowCount', 'encoding', 'checksum', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'period', 'bookCode', 'regime', 'fileName', 'rowCount', 'encoding', 'checksum', 'version', 'batchId', 'reconciliationOk', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.bookCode is string && d.bookCode.size() >= 4 && d.bookCode.size() <= 20
+        && d.regime in ['PLE', 'SIRE']
+        && d.fileName is string && d.fileName.size() >= 33 && d.fileName.size() <= 40
+        && d.rowCount is number && d.rowCount >= 0
+        && d.encoding in ['UTF-8', 'ASCII']
+        && d.checksum is string && d.checksum.size() >= 8 && d.checksum.size() <= 80
+        && (!('version' in d) || (d.version is number && d.version >= 1))
+        && isOptString(d, 'batchId', 80)
+        && isOptBool(d, 'reconciliationOk')
+        && d.createdAt is timestamp;
+    }
+
+    function isValidSscoEntry(d) {
+      return d.keys().hasAll(['ownerId', 'ruc', 'businessName', 'resolutionNumber', 'publicationDate', 'actionPolicy', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'ruc', 'businessName', 'resolutionNumber', 'publicationDate', 'actionPolicy', 'source', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.ruc is string && d.ruc.size() == 11 && d.ruc.matches('^[0-9]{11}$')
+        && d.businessName is string && d.businessName.size() >= 2 && d.businessName.size() <= 200
+        && d.resolutionNumber is string && d.resolutionNumber.size() >= 2 && d.resolutionNumber.size() <= 80
+        && d.publicationDate is string && d.publicationDate.size() == 10
+        && d.actionPolicy in ['BLOQUEAR', 'ADVERTIR']
+        && isOptString(d, 'source', 120)
+        && d.createdAt is timestamp;
+    }
+
+    function isValidExchangeRate(d) {
+      return d.keys().hasAll(['ownerId', 'date', 'buyRate', 'sellRate', 'source', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'date', 'buyRate', 'sellRate', 'source', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.date is string && d.date.size() == 10 && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.buyRate is number && d.buyRate > 0 && d.buyRate < 100
+        && d.sellRate is number && d.sellRate > 0 && d.sellRate < 100
+        && d.source is string && d.source.size() >= 1 && d.source.size() <= 60
+        && d.createdAt is timestamp;
+    }
+
+    function isValidCostCenter(d) {
+      return d.keys().hasAll(['ownerId', 'code', 'name', 'active', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'code', 'name', 'active', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.code is string && d.code.size() >= 2 && d.code.size() <= 12
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.active is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidEntryTemplate(d) {
+      return d.keys().hasAll([
+          'ownerId', 'name', 'originCode', 'defaultGlosa', 'taxMode',
+          'debitAccount', 'creditAccount', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'name', 'originCode', 'defaultGlosa', 'taxMode',
+          'debitAccount', 'creditAccount', 'taxAccount',
+          'destDebitAccount', 'destCreditAccount', 'defaultCostCenter', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.originCode is string && d.originCode.size() == 2
+        && d.defaultGlosa is string && d.defaultGlosa.size() >= 1 && d.defaultGlosa.size() <= 160
+        && d.taxMode in ['NONE', 'IGV_18', 'RET_4TA_8']
+        && d.debitAccount is string && d.debitAccount.size() >= 2 && d.debitAccount.size() <= 12
+        && d.creditAccount is string && d.creditAccount.size() >= 2 && d.creditAccount.size() <= 12
+        && isOptString(d, 'taxAccount', 12)
+        && isOptString(d, 'destDebitAccount', 12)
+        && isOptString(d, 'destCreditAccount', 12)
+        && isOptString(d, 'defaultCostCenter', 30)
+        && d.createdAt is timestamp;
+    }
+
+    function isValidLockedPeriod(d) {
+      return d.keys().hasAll(['ownerId', 'period', 'locked', 'lockedAt', 'createdAt'])
+        && d.keys().hasOnly(['ownerId', 'period', 'locked', 'note', 'lockedAt', 'createdAt'])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.locked is bool
+        && isOptString(d, 'note', 160)
+        && d.lockedAt is timestamp
+        && d.createdAt is timestamp;
+    }
+
+    function isValidInventoryItem(d) {
+      return d.keys().hasAll([
+          'ownerId', 'code', 'description', 'existenceType', 'unitCode',
+          'accountCode', 'catalogCode', 'valuationMethod', 'openingQty',
+          'openingUnitCost', 'active', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'code', 'description', 'existenceType', 'unitCode',
+          'accountCode', 'catalogCode', 'valuationMethod', 'openingQty',
+          'openingUnitCost', 'active', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.code is string && d.code.size() >= 1 && d.code.size() <= 24
+        && d.description is string && d.description.size() >= 2 && d.description.size() <= 120
+        && d.existenceType in ['01', '02', '03', '04', '05']
+        && d.unitCode is string && d.unitCode.size() >= 2 && d.unitCode.size() <= 4
+        && d.accountCode is string && d.accountCode.size() >= 2 && d.accountCode.size() <= 12 && d.accountCode.matches('^[0-9]+$')
+        && d.catalogCode in ['1', '9']
+        && d.valuationMethod in ['PROMEDIO', 'PEPS']
+        && d.openingQty is number && d.openingQty >= 0
+        && d.openingUnitCost is number && d.openingUnitCost >= 0
+        && d.active is bool
+        && d.createdAt is timestamp;
+    }
+
+    function isValidInventoryMovement(d) {
+      return d.keys().hasAll([
+          'ownerId', 'period', 'itemId', 'itemCode', 'itemName', 'movementDate',
+          'operationType', 'direction', 'docType', 'series', 'number',
+          'quantity', 'unitCost', 'totalCost', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'ownerId', 'period', 'itemId', 'itemCode', 'itemName', 'movementDate',
+          'operationType', 'direction', 'docType', 'series', 'number',
+          'quantity', 'unitCost', 'totalCost', 'notes', 'createdAt'
+        ])
+        && d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.period is string && d.period.size() == 6 && d.period.matches('^[0-9]{6}$')
+        && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 128
+        && d.itemCode is string && d.itemCode.size() >= 1 && d.itemCode.size() <= 24
+        && d.itemName is string && d.itemName.size() >= 1 && d.itemName.size() <= 120
+        && d.movementDate is string && d.movementDate.size() == 10 && d.movementDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.operationType is string && d.operationType.size() == 2
+        && d.direction in ['ENTRADA', 'SALIDA']
+        && d.docType is string && d.docType.size() == 2
+        && d.series is string && d.series.size() <= 20
+        && d.number is string && d.number.size() <= 20
+        && d.quantity is number && d.quantity > 0
+        && d.unitCost is number && d.unitCost >= 0
+        && d.totalCost is number && d.totalCost >= 0
+        && isOptString(d, 'notes', 200)
+        && d.createdAt is timestamp;
+    }
+
+    // ---- Taxpayers (Multi-RUC master) ----
+    match /taxpayers/{taxpayerId} {
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow get: if isVerifiedUser() && isValidId(taxpayerId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(taxpayerId)
+        && isValidTaxpayer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(taxpayerId)
+        && isValidTaxpayer(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'taxRegime', 'rmtAnnualUitBracket', 'sireEnabled', 'sireStartDate', 'journalFormat',
+          'currency', 'solConfigured', 'solUserEnc', 'solPassEnc', 'solSecUserEnc',
+          'solSecPassEnc', 'solActiveMode', 'clientIdEnc', 'clientSecretEnc',
+          'sunatAppName', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(taxpayerId) && existing().ownerId == request.auth.uid;
+
+      // PCGE accounts isolated by RUC
+      match /accounts/{accountId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(accountId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(accountId) && isValidAccount(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(accountId) && isValidAccount(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'element', 'accountType', 'acceptsMovement',
+            'destDebitAccount', 'destCreditAccount', 'destDebitAccount2',
+            'destPercent1', 'destPercent2'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(accountId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Sales (RVIE / 140100)
+      match /sales/{saleId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(saleId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(saleId) && isValidSale(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(saleId) && isValidSale(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'correlative', 'issueDate', 'dueDate', 'docType', 'series', 'number',
+            'customerDocType', 'customerDocNumber', 'customerName', 'taxBase', 'igv',
+            'exemptAmount', 'total', 'currency', 'exchangeRate', 'status',
+            'refDocType', 'refSeries', 'refNumber',
+            'igvAffectation', 'paymentCondition', 'paymentDate', 'paymentMethod',
+            'cashBankAccount', 'bankEntityCode', 'bankAccountNumber', 'costCenter',
+            'revenueAccountCode', 'glosa', 'cdrAccepted', 'paidAmount'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(saleId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Purchases (RCE / 080100)
+      match /purchases/{purchaseId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(purchaseId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(purchaseId) && isValidPurchase(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(purchaseId) && isValidPurchase(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'correlative', 'issueDate', 'dueDate', 'docType', 'series', 'number',
+            'supplierDocType', 'supplierRuc', 'supplierName', 'taxBase', 'igv', 'nonTaxable',
+            'total', 'currency', 'exchangeRate', 'status', 'sscoFlagged', 'creditFiscalValid',
+            'sscoNote', 'includedInRce',
+            'igvAffectation', 'paymentCondition', 'paymentDate', 'paymentMethod',
+            'cashBankAccount', 'bankEntityCode', 'bankAccountNumber',
+            'hasDetraction', 'detractionCode', 'detractionAmount', 'detractionBnAccount',
+            'hasPerceptionRetention', 'percRetType', 'percRetCode', 'percRetAmount',
+            'costCenter', 'expenseAccountCode', 'glosa',
+            'isNonResident', 'foreignTaxId', 'countryCode', 'foreignAddress',
+            'treatyApplied', 'treatyCode', 'exemptionCode', 'incomeType',
+            'serviceMode', 'art76Lir', 'paidAmount'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(purchaseId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Non-resident purchases (Anexo 9)
+      match /nonResidentPurchases/{docId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(docId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(docId) && isValidNonResident(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(docId) && isValidNonResident(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'correlative', 'docType', 'series', 'docNumber', 'issueDate',
+            'countryCode', 'vendorName', 'foreignAddress', 'taxId', 'taxBase', 'igv',
+            'total', 'currency', 'exchangeRate', 'treatyCode', 'exemptionCode',
+            'incomeType', 'serviceMode', 'art76Lir', 'status'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(docId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Journal entries (050100 / 050200)
+      match /journalEntries/{entryId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(entryId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(entryId) && isValidJournal(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(entryId) && isValidJournal(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'entryCode', 'lineNumber', 'accountCode', 'accountName',
+            'operationDate', 'description', 'debit', 'credit', 'currency', 'status',
+            'sourceType', 'sourceId', 'sourceField', 'costCenter', 'originCode', 'derivedAuto'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(entryId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Cash & Bank movements (010100 / 010200)
+      match /cashBankMovements/{movementId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(movementId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(movementId) && isValidCashBank(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(movementId) && isValidCashBank(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'correlative', 'operationDate', 'bookKind', 'accountCode',
+            'bankEntityCode', 'bankAccountNumber', 'paymentMethod', 'description',
+            'inflow', 'outflow', 'currency', 'status',
+            'sourceType', 'sourceId', 'reconciled', 'derivedAuto'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(movementId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // SUNAT RCE Proposal items
+      match /sunatProposals/{proposalId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(proposalId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(proposalId) && isValidProposal(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(proposalId) && isValidProposal(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['decision']);
+        allow delete: if isVerifiedUser() && isValidId(proposalId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // SUNAT Integration Logs (append-only, no secrets)
+      match /sunatLogs/{logId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(logId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(logId) && isValidSunatLog(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Export Constancias (append-only)
+      match /exportLogs/{logId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(logId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(logId) && isValidExportLog(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Cost Centers isolated by RUC
+      match /costCenters/{ccId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(ccId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(ccId) && isValidCostCenter(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(ccId) && isValidCostCenter(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'active']);
+        allow delete: if isVerifiedUser() && isValidId(ccId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Entry Templates ("Mago" SISCONT) isolated by RUC
+      match /entryTemplates/{tplId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(tplId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(tplId) && isValidEntryTemplate(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(tplId) && isValidEntryTemplate(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'originCode', 'defaultGlosa', 'taxMode',
+            'debitAccount', 'creditAccount', 'taxAccount',
+            'destDebitAccount', 'destCreditAccount', 'defaultCostCenter'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(tplId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Locked Periods isolated by RUC
+      match /lockedPeriods/{periodId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(periodId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(periodId) && isValidLockedPeriod(incoming()) && isTaxpayerOwner(taxpayerId)
+          && incoming().createdAt == request.time && incoming().lockedAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(periodId) && isValidLockedPeriod(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().lockedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['locked', 'note', 'lockedAt']);
+        allow delete: if isVerifiedUser() && isValidId(periodId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Inventory Items (RMT Kardex 12.1 / 13.1 & Format 3.7)
+      match /inventoryItems/{itemId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(itemId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(itemId) && isValidInventoryItem(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(itemId) && isValidInventoryItem(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'description', 'existenceType', 'unitCode', 'accountCode',
+            'catalogCode', 'valuationMethod', 'openingQty', 'openingUnitCost', 'active'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(itemId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // Inventory Movements (Kardex 12.1 / 13.1)
+      match /inventoryMovements/{movId} {
+        allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+        allow get: if isVerifiedUser() && isValidId(movId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() && isValidId(movId) && isValidInventoryMovement(incoming()) && isTaxpayerOwner(taxpayerId) && incoming().createdAt == request.time;
+        allow update: if isVerifiedUser() && isValidId(movId) && isValidInventoryMovement(incoming()) && isTaxpayerOwner(taxpayerId)
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'period', 'itemId', 'itemCode', 'itemName', 'movementDate',
+            'operationType', 'direction', 'docType', 'series', 'number',
+            'quantity', 'unitCost', 'totalCost', 'notes'
+          ]);
+        allow delete: if isVerifiedUser() && isValidId(movId) && isTaxpayerOwner(taxpayerId) && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ---- SSCO Registry (El Peruano / DL 1532) ----
+    match /sscoEntries/{entryId} {
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow get: if isVerifiedUser() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(entryId) && isValidSscoEntry(incoming()) && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(entryId) && isValidSscoEntry(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'resolutionNumber', 'publicationDate', 'actionPolicy', 'source']);
+      allow delete: if isVerifiedUser() && isValidId(entryId) && existing().ownerId == request.auth.uid;
+    }
+
+    // ---- SUNAT Daily Exchange Rates (per owner) ----
+    match /exchangeRates/{rateId} {
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow get: if isVerifiedUser() && isValidId(rateId) && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(rateId) && isValidExchangeRate(incoming()) && incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(rateId) && isValidExchangeRate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['buyRate', 'sellRate', 'source']);
+      allow delete: if isVerifiedUser() && isValidId(rateId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

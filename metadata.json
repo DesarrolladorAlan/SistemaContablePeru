@@ -1,0 +1,6 @@
+{
+  "name": "LibrosPE - Sistema Contable Multi-RUC PLE/SIRE",
+  "description": "Sistema contable multi-RUC para Perú compatible con SUNAT (PLE y SIRE): generación de TXT con nomenclatura exacta de 33 caracteres, validación de padrón SSCO, integración API SUNAT RCE y gestión de credenciales SOL cifradas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
